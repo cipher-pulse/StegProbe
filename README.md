@@ -1,19 +1,18 @@
 # StegProbe
 
-Modular, plugin-based steganography and digital forensics CLI toolkit built in Python.
+A Python CLI tool (work in progress) for file format detection and basic steganography analysis using a plugin-based structure.
 
-## Current Features (Mid-Evaluation)
-- **Magic-Byte Format Detection (`core/detector.py`):** Identifies true MIME types from raw file headers (PNG, BMP, PDF, ZIP, split `RIFF`/`WAVE` WAV headers), falls back to `python-magic` for plain text/other files, and flags `extension_mismatch` when a filename extension lies.
-- **Dynamic Plugin Loader (`core/loader.py`):** Defines the `BasePlugin` blueprint and auto-discovers subclasses inside `plugins/` using `importlib` and `inspect`.
-- **Image LSB Plugin v1 (`plugins/image.py`):** Unencrypted RGB Least Significant Bit (LSB) `embed()`, `extract()`, and basic `analyze()` for lossless PNG/BMP files (with a 4-byte length header, `0xFE` uint8 masking, capacity checks, and lossy-format guards).
-- **CLI Entrypoint (`main.py`):** Unified `argparse` interface with `detect`, `analyze`, `embed`, and `extract` subcommands.
+## Progress So Far (Mid-Evaluation)
+- **Format Detector (`core/detector.py`):** Reads the first 16 raw bytes (`"rb"` mode) to detect PNG, BMP, PDF, ZIP, and WAV (`RIFF`/`WAVE`) files, falls back to `python-magic` for text/other files, and flags fake file extensions (`extension_mismatch`).
+- **Plugin Blueprint & Loader (`core/loader.py`):** Defines `BasePlugin` (`analyze`, `embed`, `extract`) and scans `plugins/` automatically with `importlib` and `inspect`.
+- **Image Plugin (`plugins/image.py` — WIP):** Helper functions for converting bytes to/from bit arrays with NumPy *(update this line if you pushed `ImagePlugin` v1)*.
+- **Basic CLI (`main.py` — WIP):** Supports `detect` and `analyze` commands using `argparse`.
 
-## Planned (Final Phase)
-- Authenticated encryption (`crypto.py`: KDF, AES-GCM, key-seeded CSPRNG bit scattering, CRC32 packet header)
-- 16-bit PCM WAV audio plugin (`plugins/audio.py`)
-- Zero-width Unicode text plugin (`plugins/text.py`)
-- Deeper forensic scanners (`core/forensics.py`: EOF trailing data, RGB stats, bit-plane slicing, FFT/PDF checks)
-- Automated unit tests (`python -m pytest`)
+## Planned Next (Final Phase)
+- Wire `embed` and `extract` commands into `main.py`
+- Encryption (`crypto.py`: KDF, AES-GCM, integrity check)
+- Audio (WAV) and Text (zero-width Unicode) plugins
+- Deeper forensic checks and unit tests (`python -m pytest`)
 
 ## Setup (Windows PowerShell)
 ```powershell
