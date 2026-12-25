@@ -1,21 +1,41 @@
 import argparse
+from pathlib import Path
+
 from core.detector import detect_file
 from core.loader import get_plugin_for_mime
 
 
 def main():
     parser = argparse.ArgumentParser(
-        description="StegProbe - basic file detection and analysis CLI"
+        description="StegProbe - file detection, analysis, and steganography CLI"
     )
     subparsers = parser.add_subparsers(dest="command", required=True)
 
     # Command 1: detect
-    detect_parser = subparsers.add_parser("detect", help="Detect true file type using magic bytes")
+    detect_parser = subparsers.add_parser(
+        "detect", help="Detect true file type using magic bytes"
+    )
     detect_parser.add_argument("file", help="Path to the file to check")
 
     # Command 2: analyze
-    analyze_parser = subparsers.add_parser("analyze", help="Detect file type and run plugin analysis")
+    analyze_parser = subparsers.add_parser(
+        "analyze", help="Detect file type and run plugin analysis"
+    )
     analyze_parser.add_argument("file", help="Path to the file to analyze")
+
+    # Command 3: embed
+    embed_parser = subparsers.add_parser(
+        "embed", help="Hide a message or file inside a carrier file"
+    )
+    embed_parser.add_argument("file", help="Path to the carrier file (e.g., PNG/BMP)")
+    embed_parser.add_argument("output", help="Path for the output stego file")
+    payload_group = embed_parser.add_mutually_exclusive_group(required=True)
+    payload_group.add_argument(
+        "-m", "--message", help="Secret text message to hide"
+    )
+    payload_group.add_argument(
+        "-p", "--payload", help="Path to a secret file whose bytes will be hidden"
+    )
 
     args = parser.parse_args()
 
@@ -31,15 +51,44 @@ def main():
     print("Extension:", info["extension"])
     print("Extension Mismatch:", info["extension_mismatch"])
 
+    if args.command == "detect":
+        return
+
+    plugin = get_plugin_for_mime(info["true_mime"])
+    if plugin is None:
+        print("Plugin: None available yet for this format.")
+        return
+
+    print("Plugin:", plugin.name)
+
     if args.command == "analyze":
-        plugin = get_plugin_for_mime(info["true_mime"])
-        if plugin is None:
-            print("Plugin: None available yet for this format.")
-        else:
-            print("Plugin:", plugin.name)
+        try:
             result = plugin.analyze(args.file)
-            for key, value in result.items():
-                print(f"{key}: {value}")
+        except (OSError, ValueError) as error:
+            print("Error analyzing file:", error)
+            return
+
+        for key, value in result.items():
+            print(f"{key}: {value}")
+
+    elif args.command == "embed":
+        if args.message is not None:
+            payload_bytes = args.message.encode("utf-8")
+        else:
+            payload_path = Path(args.payload)
+            if not payload_path.is_file():
+                print(f"Error: Payload file not found: {payload_path}")
+                return
+            payload_bytes = payload_path.read_bytes()
+
+        try:
+            result = plugin.embed(args.file, payload_bytes, args.output)
+        except (OSError, ValueError, TypeError) as error:
+            print("Error embedding payload:", error)
+            return
+
+        for key, value in result.items():
+            print(f"{key}: {value}")
 
 
 if __name__ == "__main__":
