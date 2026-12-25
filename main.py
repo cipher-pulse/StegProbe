@@ -36,7 +36,14 @@ def main():
     payload_group.add_argument(
         "-p", "--payload", help="Path to a secret file whose bytes will be hidden"
     )
-
+# Command 4: extract
+    extract_parser = subparsers.add_parser(
+        "extract", help="Recover hidden payload data from a stego file"
+    )
+    extract_parser.add_argument("file", help="Path to the stego file")
+    extract_parser.add_argument(
+        "-o", "--out", help="Optional path to save extracted bytes as a file"
+    )
     args = parser.parse_args()
 
     try:
@@ -90,6 +97,21 @@ def main():
         for key, value in result.items():
             print(f"{key}: {value}")
 
+    elif args.command == "extract":
+        try:
+            payload = plugin.extract(args.file)
+        except (OSError, ValueError) as error:
+            print("Error extracting payload:", error)
+            return
 
+        print("Extracted Bytes:", len(payload))
+
+        if args.out is not None:
+            out_path = Path(args.out)
+            out_path.parent.mkdir(parents=True, exist_ok=True)
+            out_path.write_bytes(payload)
+            print("Saved Output:", out_path)
+        else:
+            print("Message:", payload.decode("utf-8", errors="replace"))
 if __name__ == "__main__":
     main()
