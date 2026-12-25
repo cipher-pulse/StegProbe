@@ -1,6 +1,7 @@
 import argparse
 from pathlib import Path
 
+from core.crypto import pack_packet, unpack_packet
 from core.detector import detect_file
 from core.loader import get_plugin_for_mime
 
@@ -30,13 +31,15 @@ def main():
     embed_parser.add_argument("file", help="Path to the carrier file (e.g., PNG/BMP)")
     embed_parser.add_argument("output", help="Path for the output stego file")
     payload_group = embed_parser.add_mutually_exclusive_group(required=True)
-    payload_group.add_argument(
-        "-m", "--message", help="Secret text message to hide"
-    )
+    payload_group.add_argument("-m", "--message", help="Secret text message to hide")
     payload_group.add_argument(
         "-p", "--payload", help="Path to a secret file whose bytes will be hidden"
     )
-# Command 4: extract
+    embed_parser.add_argument(
+        "--password", help="Optional password to encrypt the payload with AES-256-GCM"
+    )
+
+    # Command 4: extract
     extract_parser = subparsers.add_parser(
         "extract", help="Recover hidden payload data from a stego file"
     )
@@ -44,6 +47,10 @@ def main():
     extract_parser.add_argument(
         "-o", "--out", help="Optional path to save extracted bytes as a file"
     )
+    extract_parser.add_argument(
+        "--password", help="Password if the hidden payload was encrypted"
+    )
+
     args = parser.parse_args()
 
     try:
@@ -89,18 +96,22 @@ def main():
             payload_bytes = payload_path.read_bytes()
 
         try:
-            result = plugin.embed(args.file, payload_bytes, args.output)
+            packet = pack_packet(payload_bytes, password=args.password)
+            result = plugin.embed(args.file, packet, args.output)
         except (OSError, ValueError, TypeError) as error:
             print("Error embedding payload:", error)
             return
 
+        print("Original Payload Bytes:", len(payload_bytes))
+        print("Encrypted:", args.password is not None)
         for key, value in result.items():
             print(f"{key}: {value}")
 
     elif args.command == "extract":
         try:
-            payload = plugin.extract(args.file)
-        except (OSError, ValueError) as error:
+            packet = plugin.extract(args.file)
+            payload = unpack_packet(packet, password=args.password)
+        except (OSError, ValueError, TypeError) as error:
             print("Error extracting payload:", error)
             return
 
@@ -113,5 +124,7 @@ def main():
             print("Saved Output:", out_path)
         else:
             print("Message:", payload.decode("utf-8", errors="replace"))
+
+
 if __name__ == "__main__":
     main()
